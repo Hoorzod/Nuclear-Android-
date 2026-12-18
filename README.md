@@ -1,26 +1,38 @@
 # Nuclear Android
 
-A native Android music player inspired by the Nuclear desktop project.
+Native Android music player inspired by Nuclear.
 
-## Current implementation
+## Audio sources
 
-- Native Android UI (Kotlin + Android Views).
-- Media3 / ExoPlayer playback.
-- Search through iTunes Search API (30-second preview streams).
-- Search Internet Archive audio records and resolve MP3 files where available.
-- Local favorites stored on device.
-- In-memory playback queue.
-- GitHub Actions debug APK build.
+- **Audius** — public catalog search and MP3 streaming. Audius exposes artist-enabled original downloads for tracks marked downloadable.
+- **Internet Archive** — searches public audio records and lists available audio files, including MP3, FLAC, OGG, Opus and M4A when present.
+
+iTunes has been removed. No 30-second preview provider is used.
+
+## Playback and downloads
+
+- Search providers in parallel and combine results.
+- Choose from the stream or file formats exposed by each track.
+- Download directly to the device Music folder with Android Download Manager and completion notifications.
+- Audius original downloads appear only when the artist has enabled downloads.
+- Internet Archive formats and bitrates depend on the files supplied by each record.
+
+Quality selection cannot create a higher-quality source file. The app only offers actual formats/files returned by the provider. Audius streaming is MP3 320 kbps; original download is available only when the track allows it.
+
+## Other features
+
+- Native Android UI and Media3 / ExoPlayer.
+- Favorites and playback queue.
+- Lyrics lookup through lyrics.ovh.
+- GitHub Actions Debug APK build.
+
+## Limitations
+
+This is a native provider integration, not the desktop Nuclear plugin runtime. Catalog availability, API limits, regional access and download permissions are controlled by each provider and track owner. Internet Archive records can include restricted or non-music audio; review the item details and license before reuse. No yt-dlp, FFmpeg or libmpv is included.
 
 ## Build
 
-Push to `main` or run **Actions → Android Debug APK → Run workflow**.
-
-Download the APK from the completed workflow run under **Artifacts → Nuclear-debug**.
-
-## Important source limitations
-
-This initial Android implementation does not embed yt-dlp, FFmpeg, libmpv, or proprietary streaming credentials. iTunes results are previews, not full tracks. Internet Archive playback depends on each record's public audio files and metadata. Provider coverage is not equivalent to the desktop Nuclear application yet.
+Push to `main` or run **Actions → Android Debug APK → Run workflow**. Download the artifact named **Nuclear-debug** from the completed run.
 
 ## Package
 
