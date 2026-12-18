@@ -6,6 +6,9 @@ import android.os.Bundle
 import android.app.DownloadManager
 import android.net.Uri
 import android.os.Environment
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -30,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private val favorites = linkedMapOf<String, Track>()
     private val queue = mutableListOf<Track>()
     private var current: Track? = null
+    private var pendingDownload: Pair<Track, AudioOption>? = null
     private val prefs by lazy { getSharedPreferences("nuclear", MODE_PRIVATE) }
     private val bg = Color.rgb(16, 17, 15)
     private val panel = Color.rgb(29, 31, 27)
@@ -212,6 +216,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadTrack(track: Track, option: AudioOption) {
+        if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            pendingDownload = track to option
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 7001)
+            return
+        }
         runCatching {
             val extension = option.url.substringBefore("?").substringAfterLast(".", "mp3").take(5)
             val safeName = (track.title + " - " + track.artist).replace(Regex("[\\\\/:*?\"<>|]"), "_").take(100)
@@ -229,6 +238,16 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Download failed: ${it.message}", Toast.LENGTH_LONG).show()
         }
     }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7001) {
+            val pending = pendingDownload
+            pendingDownload = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && pending != null) downloadTrack(pending.first, pending.second)
+            else Toast.makeText(this, "Storage permission denied.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun loadFavorites() {
         runCatching {
             val array = JSONArray(prefs.getString("favorites", "[]"))
