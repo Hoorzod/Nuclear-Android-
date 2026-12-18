@@ -102,7 +102,7 @@ class MainActivity : AppCompatActivity() {
             setHintTextColor(muted)
             setTextColor(white)
             textSize = 15f
-            singleLine = true
+            setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setPadding(dp(12), 0, dp(12), 0)
             setBackgroundColor(panel)
