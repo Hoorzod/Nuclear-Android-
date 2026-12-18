@@ -55,7 +55,7 @@ class MusicRepository {
                 out += Track(
                     id = "audius:$id", title = title, artist = artist,
                     album = item.optString("album"),
-                    artwork = item.optJSONObject("artwork")?.optString("1000x100") ?: "",
+                    artwork = item.optJSONObject("artwork")?.optString("1000x1000") ?: "",
                     streamUrl = stream, source = name,
                     durationMs = item.optLong("duration") * 1000L,
                     options = options
@@ -96,7 +96,7 @@ class MusicRepository {
                             lower.endsWith(".opus") -> "Opus"
                             lower.endsWith(".ogg") -> "OGG"
                             lower.endsWith(".m4a") -> "M4A/AAC"
-                            kbps > 0 -> "MP3 · $kbps kbps"
+                            kbps != null && kbps > 0 -> "MP3 · $kbps kbps"
                             else -> "MP3"
                         }
                         val sizeText = if (size > 0) " · ${size / 1024 / 1024} MB" else ""
