@@ -3,6 +3,9 @@ package app.nuclear.android
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.app.DownloadManager
+import android.net.Uri
+import android.os.Environment
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -114,8 +117,8 @@ class MainActivity : AppCompatActivity() {
         val searchButton = actionButton("SEARCH") { search(searchInput.text.toString()) }
         content.addView(searchButton)
         addSection("Discover music")
-        addText("Search across iTunes previews and openly hosted Internet Archive audio.")
-        addText("Select a result to play. Availability and playback length depend on the source.")
+        addText("Search Audius and Internet Archive. Full tracks and downloadable files only.")
+        addText("Choose a stream or an available file format. Quality depends on each source and track.")
     }
 
     private fun search(query: String) {
@@ -160,7 +163,7 @@ class MainActivity : AppCompatActivity() {
         val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         labels.addView(TextView(this).apply { text = track.title; textSize = 14f; setTextColor(white); maxLines = 2; typeface = Typeface.DEFAULT_BOLD })
         labels.addView(TextView(this).apply { text = "${track.artist}  ·  ${track.source}"; textSize = 11f; setTextColor(muted); maxLines = 1 })
-        labels.setOnClickListener { play(track) }
+        labels.setOnClickListener { chooseAudio(track, false) }
         row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
         if (allowFavorite) row.addView(actionButton(if (favorites.containsKey(track.id)) "★" else "☆") {
             if (favorites.containsKey(track.id)) favorites.remove(track.id) else favorites[track.id] = track
@@ -168,15 +171,16 @@ class MainActivity : AppCompatActivity() {
             showLibraryIfVisible()
         })
         row.addView(actionButton("＋") { queue.add(track); Toast.makeText(this, "Added to queue", Toast.LENGTH_SHORT).show() })
+        if (track.options.any { it.downloadable }) row.addView(actionButton("↓") { chooseAudio(track, true) })
         content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
     }
 
     private fun showLibraryIfVisible() { /* Keep current screen stable; changes persist immediately. */ }
 
-    private fun play(track: Track) {
+    private fun play(track: Track, url: String = track.streamUrl) {
         current = track
         nowPlaying.text = "Loading: ${track.label()}"
-        player.setMediaItem(MediaItem.fromUri(track.streamUrl))
+        player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
         player.playWhenReady = true
         player.addListener(object : Player.Listener {
@@ -190,6 +194,41 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun chooseAudio(track: Track, download: Boolean) {
+        val choices = track.options.filter { !download || it.downloadable }
+        if (choices.isEmpty()) {
+            Toast.makeText(this, "No downloadable version is available for this track.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val labels = choices.map { it.label }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(if (download) "Download quality / format" else "Playback quality")
+            .setItems(labels) { _, which ->
+                val selected = choices[which]
+                if (download) downloadTrack(track, selected) else play(track, selected.url)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun downloadTrack(track: Track, option: AudioOption) {
+        runCatching {
+            val extension = option.url.substringBefore("?").substringAfterLast(".", "mp3").take(5)
+            val safeName = (track.title + " - " + track.artist).replace(Regex("[\\\\/:*?\"<>|]"), "_").take(100)
+            val request = DownloadManager.Request(Uri.parse(option.url))
+                .setTitle(track.title)
+                .setDescription("${track.artist} · ${option.label}")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(true)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "$safeName.$extension")
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            manager.enqueue(request)
+            Toast.makeText(this, "Download started · Music folder", Toast.LENGTH_LONG).show()
+        }.onFailure {
+            Toast.makeText(this, "Download failed: ${it.message}", Toast.LENGTH_LONG).show()
+        }
+    }
     private fun loadFavorites() {
         runCatching {
             val array = JSONArray(prefs.getString("favorites", "[]"))
